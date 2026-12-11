@@ -1,0 +1,194 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{array}
+\usepackage{balance}
+\graphicspath{{figures/}}
+\begin{document}
+
+\title{Q-MatGen: Quantum-Enhanced Molecular and Materials Design Using VQE and Quantum Generative Adversarial Networks}
+
+\author{
+\IEEEauthorblockN{K Chandrika Reddy \hspace{1em} S Aishwarya Lakshmi \hspace{1em} R Sri Ranga Prapul}
+\IEEEauthorblockA{Artificial Intelligence and Data Science\\
+Amrita Vishwa Vidyapeetham, Bangalore, India\\
+bl.ai.u4aid24036@bl.students.amrita.edu \quad
+bl.ai.u4aid24065@bl.students.amrita.edu \quad
+bl.ai.u4aid24074@bl.students.amrita.edu}
+}
+\maketitle
+
+\begin{abstract}
+Molecular generation can help explore candidate chemical structures before expensive computational or experimental investigation. This paper presents Q-MatGen, a hybrid quantum--classical molecular-generation workflow based on the QM9 dataset. It implements a Quantum Generative Adversarial Network (QGAN), whose generator contains a parameterized quantum circuit, and a Classical Generative Adversarial Network (GAN) as a baseline. Both models use a shared sequence-decoding strategy to generate Simplified Molecular Input Line Entry System (SMILES) strings. RDKit is used to validate and canonicalize generated molecules and calculate molecular descriptors. Validity, uniqueness, novelty, and internal diversity are measured over three random seeds (42, 123, and 2026). The reported mean validity values are 90.27\% for QGAN and 90.20\% for the Classical GAN; mean uniqueness is 97.46\% and 97.86\%, novelty is 33.61\% and 32.48\%, and internal diversity is 91.87\% and 91.83\%, respectively. The project also implements a Variational Quantum Eigensolver (VQE) module for selected molecular-energy calculations and a Streamlit dashboard for result exploration. The results demonstrate a working hybrid prototype, but do not establish quantum advantage or experimental usefulness of generated compounds.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Quantum generative adversarial network, molecular generation, QM9, SMILES, VQE, RDKit, hybrid quantum--classical computing.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Molecular design explores chemical structures to identify candidates with desired properties. The number of possible molecular structures is extremely large, making computational methods useful for proposing and screening candidates. Generative models learn patterns from known molecules and sample new representations from the learned distribution. In this work, molecules are represented using SMILES, a text notation that encodes atoms, bonds, branches, and ring closures.
+
+Quantum computing offers an alternative computational representation for selected learning and chemistry tasks. A parameterized quantum circuit (PQC) transforms an input state through trainable quantum gates and produces measurement statistics. A QGAN incorporates such a circuit into a generative model. The present implementation uses classical simulation of the circuit rather than a physical quantum processor.
+
+The objective of Q-MatGen is to implement a reproducible molecular-generation pipeline and compare a PQC-based generator with a classical generative baseline. The system preprocesses a molecular dataset, trains both approaches, generates candidate SMILES, evaluates molecular quality, and reports results. A separate VQE component demonstrates variational estimation of electronic ground-state energies for selected molecules. The work is a research prototype rather than a production drug-discovery system.
+
+\section{Related Work}
+\subsection{Molecular Representations and QM9}
+SMILES provides a compact line notation for molecular structures and is convenient for sequence models, although arbitrary generated strings are not necessarily chemically valid [1]. QM9 is a benchmark dataset of small organic molecules containing up to nine heavy atoms, with calculated quantum-chemical properties [2].
+
+\subsection{Generative Adversarial Networks}
+A GAN consists of a generator and discriminator trained adversarially. The generator attempts to produce samples resembling the training data, while the discriminator distinguishes real from generated samples [3]. Discrete token generation complicates gradient-based training; Q-MatGen uses a Gumbel--Softmax relaxation together with maximum-likelihood pretraining and adversarial optimization.
+
+\subsection{Quantum Generative Models and VQE}
+A QGAN replaces or augments a classical component with a quantum circuit. Prior work has explored QGANs for generative chemistry [6]. The VQE is a hybrid quantum--classical algorithm in which a parameterized ansatz prepares a trial state and a classical optimizer minimizes the Hamiltonian expectation value [5]. In Q-MatGen, these methods are studied in a common molecular-generation and analysis workflow.
+
+\section{System Design}
+\subsection{Overview}
+The pipeline loads QM9 structures, performs molecular parsing and canonicalization, tokenizes SMILES, filters sequences, and creates train, validation, and test partitions. Two generator paths are trained: QGAN and Classical GAN. Both produce sequences through a shared decoding interface. RDKit then parses generated SMILES, calculates descriptors, and supports evaluation. The VQE module is a separate quantum-chemistry component for selected molecules.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{page2_image1.png}
+\caption{High-level architecture and data-preparation workflow of the Q-MatGen system (source figures combined).}
+\label{fig:architecture}
+\end{figure}
+
+\subsection{Quantum Generator}
+The QGAN generator contains a six-qubit PQC with trainable single-qubit $RX$, $RY$, and $RZ$ rotations and entangling CNOT operations. Circuit measurements or expectation values are converted into a classical representation and supplied to the sequence decoder. The circuit is executed using a classical state-vector simulator; therefore, the implementation does not demonstrate execution on quantum hardware.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{page2_image3.png}
+\caption{Illustrative six-qubit parameterized quantum circuit pattern.}
+\label{fig:pqc}
+\end{figure}
+
+\subsection{Classical GAN and Decoder}
+The Classical GAN uses a classical neural generator and discriminator as a baseline. Its generator output is passed through the same or corresponding sequence-decoding interface as the QGAN. A GRU-based autoregressive decoder predicts each next SMILES token conditioned on preceding tokens. Gumbel--Softmax approximates categorical token sampling during differentiable training. Training includes maximum-likelihood pretraining followed by adversarial optimization.
+
+\subsection{VQE Module}
+For selected molecules, the VQE module constructs a molecular Hamiltonian, maps fermionic operators to qubit operators using the Jordan--Wigner transformation, prepares a variational state, and optimizes the energy expectation. The circuit is evaluated by a simulator and a classical optimizer updates its parameters. The configured maximum-qubit limit can cause some candidates to be skipped.
+
+\section{Implementation and Experimental Setup}
+\subsection{Dataset Preparation}
+The project audit recorded 131,970 raw QM9 records and 131,698 unique canonical RDKit-valid molecules. Applying a maximum sequence length of 28 tokens produced 86,591 eligible records; 45,107 records were excluded by this sequence-length constraint. These exclusions should not be interpreted as chemically invalid molecules. The eligible subset was divided into 64,943 training, 12,989 validation, and 8,659 test molecules using a 75:15:10 split. The same split was used for both generative approaches.
+
+\subsection{Software Environment}
+The implementation uses Python, PyTorch for classical neural-network components, PennyLane for PQC construction and simulation, RDKit for molecular parsing and descriptors, PySCF for molecular electronic-structure support, NumPy and pandas for data processing, Matplotlib for plots, and Streamlit for the dashboard. The recorded environment included Python 3.12.9, PyTorch 2.15.0 (CPU build), PennyLane 0.45.1, RDKit 2026.09.2, Streamlit 1.67.0, and PySCF 2.15.1. The QGAN circuit was simulated classically.
+
+\subsection{Reproducibility and Testing}
+Each model was trained using three random seeds: 42, 123, and 2026. The experiment summary records two model architectures, six trained checkpoints, and 6,000 generated molecular candidates across the recorded runs. The supplied automated test suite reports 36 passing tests. The VQE summary records 11 completed calculations and one skipped candidate due to the configured qubit limit. The dashboard organizes dataset exploration, generation, model comparison, VQE, molecular visualization, and reporting.
+
+\section{Evaluation Metrics}
+RDKit parses generated SMILES and applies the configured sanitization procedure. Validity is calculated as
+\begin{equation}
+\mathrm{Validity}(\%)=\frac{N_{\mathrm{valid}}}{N_{\mathrm{generated}}}\times 100.
+\end{equation}
+Uniqueness is the proportion of valid generated structures that remain distinct after canonicalization. Novelty is the proportion of valid generated structures absent from the training reference set. Internal diversity summarizes structural dissimilarity among generated molecules using molecular fingerprints and pairwise Tanimoto similarity. A common form is
+\begin{equation}
+D=1-\frac{2}{N(N-1)}\sum_{i<j}T(F_i,F_j),
+\end{equation}
+where $T$ denotes Tanimoto similarity and $F_i,F_j$ are molecular fingerprints. The exact filtering and metric conventions are held consistent between models.
+
+Molecular descriptors include molecular weight, LogP, topological polar surface area (TPSA), hydrogen-bond donors and acceptors, rotatable bonds, quantitative estimate of drug-likeness (QED), and synthetic-accessibility score. Descriptor values are calculated only for structures that pass the applicable parsing and descriptor pipeline. RDKit validity does not establish synthesizability, toxicity, biological activity, or experimental stability.
+
+\section{Results and Discussion}
+\subsection{Molecular Generation Quality}
+Table~\ref{tab:metrics} presents the reported mean quality metrics across the three seeds. Both approaches achieve similar validity and internal diversity. The Classical GAN has slightly higher mean uniqueness, whereas QGAN has slightly higher mean validity and novelty. The differences are small and should be interpreted with the error bars and metric conventions; the results do not establish that either model is universally superior.
+
+\begin{table}[t]
+\centering
+\caption{Mean Molecular-Generation Quality Metrics}
+\label{tab:metrics}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Metric} & \textbf{QGAN} & \textbf{Classical GAN}\\
+\midrule
+Validity (\%) & 90.27 & 90.20\\
+Uniqueness (\%) & 97.46 & 97.86\\
+Novelty (\%) & 33.61 & 32.48\\
+Internal diversity (\%) & 91.87 & 91.83\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{page3_image2.png}
+\caption{Comparison of molecular-generation metrics and mean quality profile.}
+\label{fig:metrics}
+\end{figure}
+
+\subsection{Computational Efficiency and Training Behaviour}
+The supplied efficiency plot indicates that QGAN takes longer to train and generate samples than the Classical GAN in the measured setup, while its plotted generator-plus-discriminator parameter count is lower. These timings depend on the implementation and simulator and must not be interpreted as quantum speedup. The discriminator loss generally decreases sharply during early epochs and then fluctuates or stabilizes, while generator loss increases over the plotted epochs. GAN losses are coupled and are not direct measures of molecular quality.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{page4_image1.png}
+\caption{Training time, parameter count, and generation time comparison.}
+\end{figure}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{page4_image2.png}
+\caption{Discriminator and generator loss traces across the six model/seed runs.}
+\end{figure}
+
+\subsection{Molecular Descriptors and Sequence Analysis}
+The descriptor distributions compare molecular weight, LogP, TPSA, hydrogen-bond donors and acceptors, rotatable bonds, QED, and synthetic-accessibility score for QM9 reference molecules and generated outputs. These distributions provide a chemical-profile comparison, but similar means do not imply identical distributions. The SMILES character-frequency plot shows the token distribution in the modelling subset. The sequence-length distribution motivates the 28-token limit; excluded molecules were removed because of the modelling constraint, not necessarily because they were chemically invalid.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{page4_image3.png}
+\caption{Distributions of selected molecular descriptors.}
+\end{figure}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{page4_image4.png}
+\caption{Most frequent SMILES characters in the QM9 modelling subset.}
+\end{figure}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{page4_image5.png}
+\caption{SMILES sequence-length distribution in the QM9 modelling subset.}
+\end{figure}
+
+\subsection{VQE Results}
+The VQE convergence plots include reference molecules such as H$_2$, HF, H$_2$O, NH$_3$, and CH$_4$, together with selected generated candidates. Several traces approach stable energy regions. The error plot compares VQE estimates with exact diagonalization in the same active space. Most displayed errors are small, while generated candidate gen\_03 has a conspicuous error of approximately 145 mHa. This outlier requires further investigation. Energy estimates must be interpreted with their molecular geometry, basis set, active space, ansatz, optimizer, and reference definitions.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{page5_image1.png}
+\caption{VQE energy convergence traces for reference molecules and selected generated candidates.}
+\end{figure}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{page5_image2.png}
+\caption{Absolute VQE energy error relative to exact diagonalization in the same active space.}
+\end{figure}
+
+\section{Limitations}
+The QGAN circuit is simulated classically, so no quantum advantage is demonstrated. The comparison is specific to the selected model sizes, decoder, training configuration, dataset subset, and software environment. SMILES generation has sequence-length and syntax constraints. RDKit validity is not equivalent to physical stability or experimental synthesizability. Novelty depends on the reference set and canonicalization convention, while internal diversity depends on fingerprint and similarity settings. VQE accuracy depends on molecular geometry, basis set, active space, ansatz expressivity, optimizer, and convergence criteria. Some candidates can exceed the configured qubit limit. The reported results are computational estimates and require further scientific validation.
+
+\section{Conclusion and Future Work}
+Q-MatGen implements an integrated hybrid quantum--classical workflow for molecular generation and selected molecular-energy estimation. It combines QM9 preprocessing, a PQC-based QGAN, a Classical GAN baseline, SMILES decoding, RDKit-based molecular analysis, multi-seed evaluation, a VQE module, and a Streamlit dashboard. The reported quality metrics are broadly comparable: QGAN has marginally higher validity and novelty, while the Classical GAN has marginally higher uniqueness; internal diversity is nearly identical. The QGAN implementation requires more time in the simulated environment despite its lower plotted parameter count. VQE convergence is demonstrated for selected molecules, but the error analysis includes a notable outlier.
+
+Future work includes increasing the number of independent seeds, reporting confidence intervals and per-seed metrics, studying sequence-length constraints and graph-based generation, exploring circuit ansatz and noise configurations, improving GAN stability, adding stronger chemical filters, investigating the VQE gen\_03 outlier, and validating promising candidates with higher-level computational chemistry and, where appropriate, experiments. The strongest current contribution is the integrated and reproducible experimental pipeline, not a claim of quantum advantage or chemical efficacy.
+
+\section*{Acknowledgment}
+The authors thank Amrita Vishwa Vidyapeetham, Bengaluru, and the Department of Artificial Intelligence and Data Science for the academic environment and resources supporting this project. They acknowledge the project guide and course faculty for their guidance, and the developers and research communities behind QM9, RDKit, PennyLane, PySCF, PyTorch, and the scientific Python ecosystem.
+
+\begin{thebibliography}{00}
+\bibitem{weininger} D. Weininger, ``SMILES, a chemical language and information system. 1. Introduction to methodology and encoding rules,'' \emph{Journal of Chemical Information and Computer Sciences}, vol. 28, no. 1, pp. 31--36, 1988, doi: 10.1021/ci00057a005.
+\bibitem{qm9} R. Ramakrishnan, P. O. Dral, M. Rupp, and O. A. von Lilienfeld, ``Quantum chemistry structures and properties of 134 kilo molecules,'' \emph{Scientific Data}, vol. 1, Art. no. 140022, 2014, doi: 10.1038/sdata.2014.22.
+\bibitem{gan} I. Goodfellow et al., ``Generative adversarial nets,'' in \emph{Advances in Neural Information Processing Systems}, vol. 27, 2014.
+\bibitem{rdkit} RDKit, ``RDKit: Open-source cheminformatics.'' [Online]. Available: \url{https://www.rdkit.org/}. Accessed: Dec. 2026.
+\bibitem{vqe} A. Peruzzo et al., ``A variational eigenvalue solver on a photonic quantum processor,'' \emph{Nature Communications}, vol. 5, Art. no. 4213, 2014, doi: 10.1038/ncomms5213.
+\bibitem{kao} Y.-C. Kao et al., ``Exploring the advantages of quantum generative adversarial networks in generative chemistry,'' \emph{Journal of Chemical Information and Modeling}, vol. 63, no. 11, pp. 3307--3318, 2023, doi: 10.1021/acs.jcim.3c00562.
+\end{thebibliography}
+\balance
+\end{document}
